@@ -59,7 +59,7 @@ Server advertises support:
 | Field | Type | Required | Description |
 | ----- | ---- | -------- | ----------- |
 | `grantsCalls` | `integer` | Required | Requests this payment entitles the client to. MUST be ≥ 1. |
-| `credentialHeader` | `string` | Optional | Header carrying the credential. Default `X-Pay-Token`. |
+| `credentialHeader` | `string` | Optional | Header carrying the credential. Default `X-Pay-Token`. Servers MUST also accept `Authorization: Bearer <credential>`, and MUST accept whatever header they advertise here. |
 | `balanceHeader` | `string` | Optional | Header carrying the remaining balance. Default `X-Pay-Calls-Remaining`. |
 | `expiresAt` | `string` | Optional | When the credential will expire, if the server can state it in advance. |
 
@@ -100,11 +100,22 @@ requests still succeed, so nothing surfaces the fault except the bill.
 
 ## Subsequent requests
 
-The client presents the credential as a bearer token:
+The client presents the credential either in `credentialHeader` or as a bearer token —
+**servers MUST accept both**:
 
+```
+X-Pay-Token: 4f0c9d…
+```
 ```
 Authorization: Bearer 4f0c9d…
 ```
+
+This is not decoration. An earlier draft of this document named `X-Pay-Token` as the
+default `credentialHeader` while showing only the `Authorization` form here, and the
+reference implementation advertised the former while reading only the latter. A client
+that believed the advertisement received `402` while holding a credential it had already
+paid for. Accepting both placements costs a server nothing; rejecting a valid credential
+over where it was placed costs the caller their money.
 
 The server MUST decrement the balance and MUST return the new balance in
 `balanceHeader`.
