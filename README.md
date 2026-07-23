@@ -60,6 +60,26 @@ implementation source is maintained separately; this repository is the **specifi
   registers the `bsv:` namespace. x402 and CAIP-2 should stay in lockstep on those exact
   strings.
 
+## Authorship and AI disclosure
+
+These documents were drafted with substantial AI assistance (Claude), directed and
+reviewed by the author. Every commit records that co-authorship in its git trailer. This
+is stated plainly because [x402's contributing
+guidelines](https://github.com/x402-foundation/x402/blob/main/CONTRIBUTING.md) ask for
+it, and because a reader deserves to know how a specification was produced.
+
+The risk that norm exists to catch — plausible-looking text that was never checked
+against anything real — is answered here by construction rather than by assurance:
+
+- The reference implementation is **live on mainnet**; the `curl` commands above hit it.
+- The examples are **one captured real payment**, not illustrations. The transaction hex
+  in the spec decodes to the stated txid, which pays the stated locking script on-chain.
+- Anything this specification claims about the implementation's behaviour can be checked
+  against the implementation, and anything it claims about the chain can be checked
+  against the chain.
+
+Don't take our word for any of it. Verify it.
+
 ## License
 
 See [LICENSE](LICENSE).
