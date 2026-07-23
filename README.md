@@ -1,0 +1,65 @@
+# x402 on BSV — plain-P2PKH `exact` binding
+
+A BSV binding of the [x402](https://github.com/x402-foundation/x402) `exact` payment
+scheme using **plain P2PKH to a static address**, with a **live mainnet reference
+implementation**.
+
+This is the addressing mode that x402#2890's *Facilitator Deployment* appendix names and
+places out of scope:
+
+> supporting third-party facilitators without recipient wallets would require either a
+> different addressing mode (e.g. plain P2PKH to a static address in `payTo`) or a
+> key-linkage-proof flow — both out of scope for this spec.
+
+It is a **companion to, not a competitor of,**
+[x402-foundation/x402#2890](https://github.com/x402-foundation/x402/pull/2890) (the
+BRC-29/42 binding by @sirdeggen, which should land first). The two make a deliberate
+trade-off:
+
+| | This mode (plain P2PKH) | #2890 (BRC-29/42) |
+|---|---|---|
+| Payee unlinkability on-chain | no | yes |
+| Third-party verifiable without the facilitator's DB | **yes** | no |
+| Facilitator can be someone other than the payee | **yes** | needs the payee's wallet |
+
+Third-party verifiability is what makes a non-payee facilitator possible at all: because
+the payment is keyed off the locking script rather than an invoice id, anyone can confirm
+settlement from the chain alone.
+
+## What's here
+
+```
+BRC-DRAFT-402-EXACT-BSV.md              the BRC draft (destined for the BSV BRCs repo)
+specs/schemes/exact/
+  scheme_exact_bsv_p2pkh.md             the x402 scheme document (upstream layout)
+specs/extensions/
+  prepaid_calls.md                      prepaid-balance extension
+```
+
+Both spec documents are **drafts, not yet submitted** to their respective upstream repos.
+
+## Reference implementation — live on mainnet
+
+The spec is not theoretical. A conforming service runs at **`bsv.cx`**:
+
+```
+curl -i https://bsv.cx/pay/hello       # a real HTTP 402 challenge
+curl https://bsv.cx/.well-known/x402   # the discovery catalogue
+```
+
+The 402 challenge advertises `scheme: "exact"`, `asset: "BSV"`, `payTo` as a plain P2PKH
+address, and commits to the locking script in `extra.lockingScriptHex`. The
+implementation source is maintained separately; this repository is the **specification**.
+
+## Status of the surrounding work
+
+- **Network identifiers:** the reference service currently emits
+  `bip122:000000000019d6689c085ae165831e93`, which cannot distinguish BSV from BTC and is
+  considered a mistake. It moves to `bsv:mainnet` once
+  [ChainAgnostic/namespaces#190](https://github.com/ChainAgnostic/namespaces/pull/190)
+  registers the `bsv:` namespace. x402 and CAIP-2 should stay in lockstep on those exact
+  strings.
+
+## License
+
+See [LICENSE](LICENSE).

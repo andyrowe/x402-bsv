@@ -1,0 +1,166 @@
+# Extension: `prepaid-calls`
+
+## Summary
+
+The `prepaid-calls` extension lets **one payment buy N requests**. The server advertises
+how many requests a payment entitles the client to; on settlement it returns an opaque
+credential and a remaining balance, which the client presents on subsequent requests
+instead of paying again.
+
+This exists because a per-request on-chain payment cannot be cheaper than a network fee.
+Where the fee is a meaningful fraction of the price — micropayments, metered API calls,
+per-token inference billing — amortising one settlement across N requests is the
+difference between viable and not. On BSV with the `exact` scheme, it is what makes a
+published price of **0.1 satoshi per call** possible at all.
+
+It is specified as an extension rather than as scheme behaviour on purpose. Schemes
+define *how funds move*; this defines *how much service a completed movement of funds
+entitles you to*. Those are separate concerns, and mixing them makes a scheme stateful
+that need not be.
+
+This extension is **scheme-agnostic and chain-agnostic**. Nothing in it depends on the
+payment being a UTXO transaction, and it is unaffected by which BSV addressing mode is
+adopted — it composes equally with the BRC-29/BRC-42 mode of
+[x402-foundation/x402#2890](https://github.com/x402-foundation/x402/pull/2890) and with a
+plain P2PKH mode, because it describes what a *settled* payment entitles the payer to
+rather than how the funds moved.
+
+---
+
+## `PaymentRequired`
+
+Server advertises support:
+
+```json
+{
+  "extensions": {
+    "prepaid-calls": {
+      "info": {
+        "grantsCalls": 100,
+        "credentialHeader": "X-Pay-Token",
+        "balanceHeader": "X-Pay-Calls-Remaining"
+      },
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "grantsCalls": { "type": "integer", "minimum": 1 },
+          "credentialHeader": { "type": "string" },
+          "balanceHeader": { "type": "string" },
+          "expiresAt": { "type": "string", "format": "date-time" }
+        },
+        "required": ["grantsCalls"]
+      }
+    }
+  }
+}
+```
+
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| `grantsCalls` | `integer` | Required | Requests this payment entitles the client to. MUST be ≥ 1. |
+| `credentialHeader` | `string` | Optional | Header carrying the credential. Default `X-Pay-Token`. |
+| `balanceHeader` | `string` | Optional | Header carrying the remaining balance. Default `X-Pay-Calls-Remaining`. |
+| `expiresAt` | `string` | Optional | When the credential will expire, if the server can state it in advance. |
+
+A server advertising `grantsCalls: 1` is behaviourally identical to not supporting the
+extension, and MAY omit it entirely.
+
+Clients MUST treat the per-request price as `amount / grantsCalls` when comparing offers.
+A client that compares `amount` alone will systematically prefer the more expensive
+server.
+
+---
+
+## `SettlementResponse`
+
+On successful settlement the server MUST return the credential and the remaining balance:
+
+```json
+{
+  "success": true,
+  "transaction": "25007ef0c1a9…",
+  "network": "bip122:000000000019d6689c085ae165831e93",
+  "extra": {
+    "prepaid-calls": {
+      "credential": "4f0c9d…",
+      "callsRemaining": 99,
+      "expiresAt": "2026-07-24T02:52:22.031Z"
+    }
+  }
+}
+```
+
+The server SHOULD **also** emit the credential and balance as plain response headers
+(`credentialHeader` / `balanceHeader`). A client that does not parse `PAYMENT-RESPONSE`
+would otherwise re-pay on every request, which is a silent and expensive failure — the
+requests still succeed, so nothing surfaces the fault except the bill.
+
+---
+
+## Subsequent requests
+
+The client presents the credential as a bearer token:
+
+```
+Authorization: Bearer 4f0c9d…
+```
+
+The server MUST decrement the balance and MUST return the new balance in
+`balanceHeader`.
+
+### Requirements
+
+- The credential MUST be bound to a single resource. A credential accepted at a more
+  expensive endpoint than the one it was bought for is a pricing bypass.
+- The credential MUST expire. Servers SHOULD state `expiresAt` at settlement time.
+- On exhaustion the server MUST respond `402` with a fresh `PaymentRequired`, not `401`.
+  The client's credential is valid; it is simply spent, and the correct client action is
+  to pay again rather than to re-authenticate.
+- On an invalid or expired credential the server MUST respond `401`.
+- A server that debits a call **before** invoking its handler MUST credit it back on
+  handler failure. Debit-first is necessary — otherwise a handler could serve without
+  being charged — but it is only honest if failure refunds.
+- A server MAY charge more than one call for a request that proves more expensive than
+  one unit of work, and SHOULD report the amount charged. It SHOULD NOT refuse a request
+  it has already performed for want of balance; under-collecting on the final request of
+  a credential is preferable to doing the work and withholding the result.
+
+### Client guidance
+
+- Clients SHOULD cache the credential per resource and present it until it is refused.
+- On a `402` while holding a credential, clients SHOULD discard it and retry once
+  unpaid, to obtain a fresh `PaymentRequired`, before paying. An expired credential is
+  indistinguishable from never having had one.
+- Clients MUST NOT assume a credential is transferable between resources or servers.
+
+---
+
+## Security considerations
+
+- **The credential is a bearer token.** Anyone holding it can spend the remaining
+  balance. It MUST be transmitted only over TLS, and servers SHOULD keep `grantsCalls`
+  and credential lifetime modest enough that the loss from theft is bounded by the price
+  of a single payment.
+- **The credential is not an identity.** It attests that a payment was made, nothing
+  about who made it. Servers MUST NOT treat it as authentication.
+- **Balance state is server-side.** This extension deliberately makes the server
+  stateful; that is the cost of amortising a payment. Servers MUST expire and prune
+  credential records, or the store grows without bound.
+
+---
+
+## Relationship to other extensions
+
+- **`payment-identifier`** provides a client-supplied idempotency key for a *single*
+  payment. It is complementary: `payment-identifier` deduplicates the settlement,
+  `prepaid-calls` describes what the settlement bought.
+- **`offer-and-receipt`** can sign the offer that advertises `grantsCalls`, giving the
+  client cryptographic evidence of the terms it was quoted.
+
+## Implementations
+
+Live on BSV mainnet at <https://bsv.cx/pay>, where every priced resource advertises
+`grantsCalls` and issues credentials on settlement. A reference client that caches and
+reuses the credential — including the discard-and-retry behaviour above — accompanies
+the BSV P2PKH addressing-mode proposal.
