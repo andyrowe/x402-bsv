@@ -364,5 +364,10 @@ The examples above are one captured mainnet transcript, not illustrations: the
 txid all belong to the same real payment. Anyone can verify it end-to-end — the
 transaction hex decodes to txid
 `8beeaead43c578de5b22c0bd30ac6342ecd1855d7ad31dfa223482e920d12bbc`, which pays exactly
-10 satoshis to the script named in `lockingScriptHex`
-([WhatsOnChain](https://whatsonchain.com/tx/8beeaead43c578de5b22c0bd30ac6342ecd1855d7ad31dfa223482e920d12bbc)).
+10 satoshis to the script named in `lockingScriptHex`:
+
+```
+curl https://api.whatsonchain.com/v1/bsv/main/tx/hash/8beeaead43c578de5b22c0bd30ac6342ecd1855d7ad31dfa223482e920d12bbc
+```
+
+(human-readable: <https://whatsonchain.com/tx/8beeaead43c578de5b22c0bd30ac6342ecd1855d7ad31dfa223482e920d12bbc>).
