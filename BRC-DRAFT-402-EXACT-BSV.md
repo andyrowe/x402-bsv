@@ -424,8 +424,9 @@ it means an origin must persist and prune invoice state.
 Live on mainnet at <https://bsv.cx/pay>, serving several resources behind this scheme.
 Machine-readable catalogue: <https://bsv.cx/.well-known/x402>.
 
-Source: the `x402.ts` and `routes/pay.ts` modules of the bsv.cx service. Every example
-in §6 is a transcript of the live endpoint, not an illustration.
+Source: the `x402.ts` and `routes/pay.ts` modules of the bsv.cx service. The wire shapes
+in §6 match that endpoint's live output field-for-field; transaction hex and txids are
+shown truncated as placeholders rather than as one captured end-to-end payment.
 
 ## 11. References
 

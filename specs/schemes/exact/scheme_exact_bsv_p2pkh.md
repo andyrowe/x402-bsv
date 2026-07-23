@@ -23,7 +23,7 @@ This document is that addressing mode. The client constructs and signs a complet
 transaction paying the required amount to a **unique P2PKH destination** named directly in
 `payTo`, sends it in the `PAYMENT-SIGNATURE` payload, and the facilitator verifies the
 outputs and **submits** the transaction. The shape follows
-[`exact` on Cardano](./scheme_exact_cardano.md), where the facilitator likewise submits a
+[`exact` on Cardano](https://github.com/x402-foundation/x402/blob/main/specs/schemes/exact/scheme_exact_cardano.md), where the facilitator likewise submits a
 client-signed transaction rather than executing an authorization.
 
 **What it buys, and what it costs.** Because the destination is a plain script rather than
@@ -137,7 +137,7 @@ no server-side record. A third-party facilitator can verify a payment from
 Servers MAY additionally issue `extra.invoiceId` for bookkeeping and MAY accept it as an
 alternative key, but MUST NOT require it. Servers wanting a client-supplied idempotency
 key SHOULD use the existing
-[`payment-identifier`](../../extensions/payment_identifier.md) extension.
+[`payment-identifier`](https://github.com/x402-foundation/x402/blob/main/specs/extensions/payment_identifier.md) extension.
 
 Deriving destinations deterministically from a master secret keeps funds recoverable
 without a key table; see *Security considerations* for what that costs.
@@ -359,5 +359,9 @@ read as adding a second addressing mode, not as an alternative specification. Co
 - **Client:** a standalone `fetch` wrapper depending only on `@bsv/sdk`, containing no
   server-specific code and reading only x402 wire fields.
 
-Every example in this document is a transcript of that server. The txid in
-`PAYMENT-RESPONSE` above is a real mainnet payment.
+The wire shapes in this document match that server's live output field-for-field, and
+the `PAYMENT-RESPONSE` txid is a real mainnet payment through it. The illustrative
+`payTo` / `lockingScriptHex` / `expiresAt` values in the examples are drawn from
+different challenges rather than one captured end-to-end flow — each `payTo` is unique
+per payment by design, so a single coherent transcript would tie every block to one
+payment. That end-to-end capture is a pre-submission to-do.
