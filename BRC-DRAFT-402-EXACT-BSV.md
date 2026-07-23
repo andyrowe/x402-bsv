@@ -17,7 +17,36 @@
 > [ChainAgnostic/namespaces#190](https://github.com/ChainAgnostic/namespaces/pull/190)
 > lands; `bip122` cannot distinguish BSV from BTC and should not have been used.
 
-* Andy Rowe (bsv.cx) — *contact address to be supplied on submission*
+Andy Rowe (CONTACT-EMAIL-TO-BE-SUPPLIED)
+
+<!-- SUBMISSION CHECKLIST — delete this comment block before opening the PR.
+
+  1. AUTHOR LINE. Merged BRCs put it directly under the title as `Name (email)`, e.g.
+     BRC-121 is "Deggen (d.kellenschwiler@bsvassociation.org)". Replace the placeholder
+     above with a real address. This is a PUBLIC, permanent entry in a standards repo —
+     Andy's decision, deliberately not guessed here.
+
+  2. FILE LOCATION AND NUMBER. BRCs live at `payments/NNNN.md`. Taken as of 2026-07-23:
+     0027 0028 0029 0041 0054 0055 0070 0105 0118 0120 0121 0125. Re-check on the day;
+     others may have merged. Whether a submitter picks the number or a maintainer
+     assigns it is worth ASKING rather than assuming — guessing wrong is the kind of
+     thing that makes a first PR annoying to review.
+
+  3. TITLE. Retitle to `# BRC-NNNN: <name>` once the number is settled.
+
+  4. THE DRAFT BANNER. Delete the "Draft — not yet submitted" line and this checklist.
+
+  5. NETWORK IDENTIFIERS. Still `bip122:` pending ChainAgnostic/namespaces#190 (OPEN,
+     untouched since 2026-07-16). The document already states this as pending, so it does
+     NOT block submission — but re-check whether #190 landed first, and if it did, do the
+     `bsv:mainnet` swap before opening the PR rather than filing a knowingly stale spec.
+
+  6. TIMING. BRC-121 ("Simple 402 Payments") is Deggen's and already merged; §2 of this
+     document positions against it, and Andy commented on his x402#2890 on 2026-07-23.
+     Letting his reply land first tells us whether he reads this mode as complementary
+     or competitive — which is worth knowing before submitting, not after.
+-->
+
 
 ## 1. Abstract
 
@@ -419,7 +448,7 @@ target use case this is a feature; for a subscription business it is disqualifyi
 BRC-121's stateless verification. This is what buys the multi-call token in §5.7, but
 it means an origin must persist and prune invoice state.
 
-## 10. Reference implementation
+## 10. Implementations
 
 Live on mainnet at <https://bsv.cx/pay>, serving several resources behind this scheme.
 Machine-readable catalogue: <https://bsv.cx/.well-known/x402>.
