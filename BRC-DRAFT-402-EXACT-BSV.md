@@ -168,14 +168,14 @@ following shape:
   "network": "bip122:000000000019d6689c085ae165831e93",
   "amount": "10",              // satoshis, decimal string (x402-F requires a string)
   "asset": "BSV",
-  "payTo": "1cmseGa2XN7ufVJsAE4xTe7A1V7niaPJE",
+  "payTo": "1Dy8XGHcuyjsfSs2QpyEiP1w4cVNQaXHYn",
   "maxTimeoutSeconds": 900,
   "extra": {
     "chain": "bsv",
     "unit": "satoshi",
-    "invoiceId": "1d510f9e179f02634b42633e",
-    "lockingScriptHex": "76a91406c404523ca97de70fedd21ae5154f6aff17ff4d88ac",
-    "expiresAt": "2026-07-23T02:52:22.031Z",
+    "invoiceId": "6f036062ef5f91f526faf7da",
+    "lockingScriptHex": "76a9148e3f1506db9e226b5850554953829d536299312588ac",
+    "expiresAt": "2026-07-23T18:18:18.456Z",
     "grantsCalls": 100,
     "perCallSats": 0.1,
     "payloadFormat": { "rawtx": "…", "note": "…" }
@@ -233,7 +233,7 @@ where `PaymentPayload` is:
   "x402Version": 2,
   "accepted": { /* the PaymentRequirements object the payer selected */ },
   "payload": {
-    "lockingScriptHex": "76a91406c404523ca97de70fedd21ae5154f6aff17ff4d88ac",
+    "lockingScriptHex": "76a9148e3f1506db9e226b5850554953829d536299312588ac",
     "rawtx": "0100000001…"     // hex-encoded, fully signed BSV transaction
   }
 }

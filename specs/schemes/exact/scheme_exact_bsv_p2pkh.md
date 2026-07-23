@@ -92,13 +92,13 @@ settled by precedent rather than open for review.
   "network": "bip122:000000000019d6689c085ae165831e93",
   "amount": "10",
   "asset": "BSV",
-  "payTo": "1cmseGa2XN7ufVJsAE4xTe7A1V7niaPJE",
+  "payTo": "1Dy8XGHcuyjsfSs2QpyEiP1w4cVNQaXHYn",
   "maxTimeoutSeconds": 900,
   "extra": {
     "chain": "bsv",
     "unit": "satoshi",
-    "lockingScriptHex": "76a91406c404523ca97de70fedd21ae5154f6aff17ff4d88ac",
-    "expiresAt": "2026-07-23T02:52:22.031Z"
+    "lockingScriptHex": "76a9148e3f1506db9e226b5850554953829d536299312588ac",
+    "expiresAt": "2026-07-23T18:18:18.456Z"
   }
 }
 ```
@@ -156,18 +156,18 @@ adding a base64-encoded `PAYMENT-SIGNATURE` header:
     "network": "bip122:000000000019d6689c085ae165831e93",
     "amount": "10",
     "asset": "BSV",
-    "payTo": "1cmseGa2XN7ufVJsAE4xTe7A1V7niaPJE",
+    "payTo": "1Dy8XGHcuyjsfSs2QpyEiP1w4cVNQaXHYn",
     "maxTimeoutSeconds": 900,
     "extra": {
       "chain": "bsv",
       "unit": "satoshi",
-      "lockingScriptHex": "76a91406c404523ca97de70fedd21ae5154f6aff17ff4d88ac",
-      "expiresAt": "2026-07-23T02:52:22.031Z"
+      "lockingScriptHex": "76a9148e3f1506db9e226b5850554953829d536299312588ac",
+      "expiresAt": "2026-07-23T18:18:18.456Z"
     }
   },
   "payload": {
-    "transaction": "0100000001a3f2…88ac00000000",
-    "lockingScriptHex": "76a91406c404523ca97de70fedd21ae5154f6aff17ff4d88ac"
+    "transaction": "01000000014ffa1ed5fd0a325c8b1b4c778facc700950ab8dde66e48ce472e691fff43d579010000006a47304402203a33f15fc0b1f9a7460d6c7bdc81f86f129bb0ad834a584e281c3b696002ffb4022067abcb81b35bbe226f687d7ed69076c8fdd81ab6bd8a44385b7cb9351af1c76c412102c0404435af3e66a4d6a83b8167a53c1bb983c8d873a3de56816a02f41e56fd79ffffffff020a000000000000001976a9148e3f1506db9e226b5850554953829d536299312588ac640d0000000000001976a914d7ef2d7e281672e8b5c423622ceada9f0632129088ac00000000",
+    "lockingScriptHex": "76a9148e3f1506db9e226b5850554953829d536299312588ac"
   }
 }
 ```
@@ -255,7 +255,7 @@ broadcast them, before the resource is served.
 ```json
 {
   "success": true,
-  "transaction": "92f90e627b3669e03a6ecdca31cf715148a6373ae228a0d8fae0a0906fba8e92",
+  "transaction": "8beeaead43c578de5b22c0bd30ac6342ecd1855d7ad31dfa223482e920d12bbc",
   "network": "bip122:000000000019d6689c085ae165831e93",
   "extensions": { "status": "mempool" }
 }
@@ -359,9 +359,10 @@ read as adding a second addressing mode, not as an alternative specification. Co
 - **Client:** a standalone `fetch` wrapper depending only on `@bsv/sdk`, containing no
   server-specific code and reading only x402 wire fields.
 
-The wire shapes in this document match that server's live output field-for-field, and
-the `PAYMENT-RESPONSE` txid is a real mainnet payment through it. The illustrative
-`payTo` / `lockingScriptHex` / `expiresAt` values in the examples are drawn from
-different challenges rather than one captured end-to-end flow — each `payTo` is unique
-per payment by design, so a single coherent transcript would tie every block to one
-payment. That end-to-end capture is a pre-submission to-do.
+The examples above are one captured mainnet transcript, not illustrations: the
+`PaymentRequirements`, the signed `payload.transaction`, and the `PAYMENT-RESPONSE`
+txid all belong to the same real payment. Anyone can verify it end-to-end — the
+transaction hex decodes to txid
+`8beeaead43c578de5b22c0bd30ac6342ecd1855d7ad31dfa223482e920d12bbc`, which pays exactly
+10 satoshis to the script named in `lockingScriptHex`
+([WhatsOnChain](https://whatsonchain.com/tx/8beeaead43c578de5b22c0bd30ac6342ecd1855d7ad31dfa223482e920d12bbc)).
