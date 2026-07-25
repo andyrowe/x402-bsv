@@ -11,8 +11,11 @@
 > > different addressing mode (e.g. plain P2PKH to a static address in `payTo`) or a
 > > key-linkage-proof flow — both out of scope for this spec."
 >
-> The two are complementary: this mode is third-party verifiable, that one gives on-chain
-> payee unlinkability. **Pending alignment:** network identifiers move to `bsv:mainnet` /
+> The two are complementary: this mode makes the *payment itself* publicly checkable
+> on-chain against the challenge (§9.1), that one gives on-chain payee unlinkability.
+> A stronger third-party-verifiable *receipt* — binding invoice→address→transaction
+> without trusting the origin — is out of scope for the base scheme here; an origin MAY
+> provide one as an optional extension (§9.1). **Pending alignment:** network identifiers move to `bsv:mainnet` /
 > `bsv:testnet` per #2890 once
 > [ChainAgnostic/namespaces#190](https://github.com/ChainAgnostic/namespaces/pull/190)
 > lands; `bip122` cannot distinguish BSV from BTC and should not have been used.
@@ -286,20 +289,26 @@ On receiving a `PAYMENT-SIGNATURE`, the origin MUST, in order:
 1. Reject with `400` if the payload is not base64-encoded JSON, names an unsupported
    scheme, or omits the transaction or any payment identifier (`lockingScriptHex`
    preferred, `invoiceId` accepted).
-2. Resolve the invoice. Unknown → `404`. Expired → `410`.
-3. **If the invoice is already settled, return the existing access token** rather than
-   minting a second one, and treat the request as paid. Settlement MUST be idempotent:
-   agents retry by default, and a dropped response must not cost the payer twice.
-4. Verify that the invoice's resource matches the resource actually being requested.
+2. Resolve the invoice. Unknown → `404`.
+3. Verify that the invoice's resource matches the resource actually being requested.
    Without this check a payer could buy the cheapest invoice and present it at the most
-   expensive endpoint; the payment would verify perfectly and buy the wrong thing.
-5. Parse the transaction. Sum the satoshis paid to `lockingScriptHex`. If less than
+   expensive endpoint; the payment would verify perfectly and buy the wrong thing. This
+   check MUST run before step 4: an already-settled invoice for resource A is not proof
+   of payment for resource B, and the idempotent-replay shortcut in step 4 MUST NOT be
+   allowed to bypass it.
+4. **If the invoice is already settled, return the existing access token** rather than
+   minting a second one, and treat the request as paid — regardless of the invoice's
+   expiry, since expiry governs acceptance of new payment, not revocation of access
+   already granted. Settlement MUST be idempotent: agents retry by default, and a
+   dropped response must not cost the payer twice.
+5. Expired → `410`.
+6. Parse the transaction. Sum the satoshis paid to `lockingScriptHex`. If less than
    `amount`, reject with `400` and report both figures. Overpayment MUST be accepted.
-6. **Broadcast the transaction.** The origin, not the payer, broadcasts: this is how
+7. **Broadcast the transaction.** The origin, not the payer, broadcasts: this is how
    the origin actually collects, and it lets the network arbitrate double-spends. A
    broadcast rejection meaning "already known to the mempool" MUST be treated as
    success — it is the expected result of an idempotent retry.
-7. Mint the access token, mark the invoice settled, and serve the resource in the same
+8. Mint the access token, mark the invoice settled, and serve the resource in the same
    response.
 
 Concurrent settlement attempts for the same invoice MUST be serialized. The check
@@ -318,8 +327,11 @@ On success the origin MUST respond with the resource, status `200`, and:
 PAYMENT-RESPONSE: base64({
   "success": true,
   "transaction": "<txid>",
-  "network": "bip122:…",
-  "extra": { "token": "…", "resource": "hello", "callsRemaining": 99, "expiresAt": "…" }
+  "network": "bip122:…"
+  // "extra" below is the OPTIONAL `prepaid-calls` extension (see note), not this
+  // scheme's own wire format. An origin conforming to this scheme alone emits no
+  // "extra" object at all.
+  // "extra": { "token": "…", "resource": "hello", "callsRemaining": 99, "expiresAt": "…" }
 })
 ```
 
@@ -327,12 +339,15 @@ On a failed payment attempt the origin MUST emit
 `PAYMENT-RESPONSE: base64({"success": false, "network": "…", "errorReason": "…"})`
 alongside the error status, so a client learns *why* in the protocol's own vocabulary.
 
-**Access tokens are NOT part of this scheme.** The reference implementation sells a
+**Access tokens are NOT part of this scheme.** The `extra.token` shape shown above is
+an example of the separate `prepaid-calls` extension, included here only because the
+reference implementation (§10) happens to run it. The reference implementation sells a
 block of calls per payment, which is what makes sub-satoshi pricing practical — it
 amortises one transaction fee across many requests. That behaviour is specified
 separately as the `prepaid-calls` extension, because it describes *what a completed
 payment entitles you to*, not *how funds move*. Mixing the two would make this scheme
-stateful for no reason; an origin may implement this binding with no credential at all.
+stateful for no reason; an origin may implement this binding with no credential at all,
+in which case `success: true` and a `transaction` id are the entire response.
 
 ### 5.8 Refunds on handler failure
 
@@ -350,6 +365,10 @@ this document does not make it one.** Discovery that costs something does not ge
 discovered, so such a document SHOULD be free and unmetered.
 
 ## 6. Complete example
+
+This example shows the reference implementation, which runs the `prepaid-calls`
+extension (§5.7) on top of the base scheme — hence the token and calls-remaining
+fields below. An origin implementing only this document's base scheme would omit them.
 
 ```
 $ curl -i https://bsv.cx/pay/hello
@@ -401,10 +420,11 @@ status code.
 
 * **Replay of a payment across invoices is structurally impossible** (§5.4): the
   transaction pays an address that exists for exactly one invoice.
-* **Replay of a settlement request** is handled by idempotency (§5.6 step 3): the same
+* **Replay of a settlement request** is handled by idempotency (§5.6 step 4): the same
   invoice returns the same token. No timestamp window is required, and consequently
   there is no clock-skew failure mode.
-* **Cross-resource substitution** is prevented by §5.6 step 4.
+* **Cross-resource substitution** is prevented by §5.6 step 3, which runs before the
+  idempotency shortcut so a settled invoice can't be replayed against another resource.
 * **Token theft.** Tokens are bearer credentials over TLS. A stolen token spends the
   victim's remaining calls. Origins SHOULD keep `grantsCalls` and token TTL modest
   enough that the loss is bounded by the price of one invoice.
@@ -428,6 +448,16 @@ that the address is unique to its invoice and that non-delivery is publicly attr
 to a named service — reputational, not cryptographic. **For payments large enough that
 this matters, use BRC-105 or BRC-121.** This scheme is designed for amounts where the
 transaction fee is a meaningful fraction of the payment.
+
+What *is* checkable by any third party, from public data alone, is the **payment**: given
+a challenge (which names `payTo`/`lockingScriptHex`, `amount` and `invoiceId`), anyone can
+confirm on-chain that a transaction pays that script for at least that amount, without the
+origin's cooperation. What is *not* checkable at base is the **binding** — that the address
+genuinely belongs to that invoice, and that the origin did not issue the same address to
+two payers. An origin MAY provide a stronger construction that makes the full
+invoice→address→transaction binding verifiable without trusting the origin (for example, a
+signed receipt) as an **optional extension**; the base scheme neither requires nor
+guarantees it.
 
 **9.2 Authorization is granted at 0-conf.** The origin serves on mempool acceptance. A
 double-spend could in principle claw back the payment after the resource is delivered.
