@@ -83,6 +83,38 @@ back. If that test needs one string from a docs page, the extension has failed.
 
 ---
 
+## Discovery documents
+
+Placing the offer in the `402` is necessary but, for one increasingly common client, not
+sufficient.
+
+The header placement above assumes a client discovers the service by making a request and
+reading the refusal. An agent driven by a discovery catalogue — an MCP registry entry, a
+`.well-known` document, a service index — does not: it reads that catalogue *first*,
+decides there whether the service is usable, and may never issue the request that would
+trip a `402`. If the catalogue advertises only the paid path, that agent concludes it
+needs funds it does not have and leaves, having never seen the trial that sat one `402`
+away. The failure mode is exactly the one this extension exists to prevent — an invisible
+trial — displaced by one layer. The fix is the same: put the offer where the client looks.
+
+- **A server that publishes a machine-readable discovery document SHOULD advertise the
+  trial in that document too**, not only in the `402`. The same fields suffice, and the
+  self-description requirement applies one layer out: a client MUST be able to obtain a
+  credential from the discovery document alone.
+- **The per-resource scope SHOULD be stated wherever the trial is advertised.** A
+  credential is bound to the resource it was granted for. A client that presents it for a
+  different resource receives an authorization error which, absent a hint, is
+  indistinguishable from an expired or broken credential — and a client that reads it that
+  way abandons a trial it still has. The error SHOULD name the scoping and point at the
+  grant path for the attempted resource.
+
+This is a `SHOULD`, not a `MUST`: a server with no discovery document has nothing to
+extend, and the `402` remains the one mandatory surface. But where a discovery document
+exists it is an agent's first read, and a trial invisible there is — for that agent — no
+trial at all.
+
+---
+
 ## Obtaining the credential
 
 The client sends `method` to `grantUrl` with `requestBody`. On success the server returns
@@ -129,8 +161,10 @@ corrupts the payment record to save a string.
 
 ## Reference implementation status
 
-`bsv.cx` implements this extension. One deviation is known and stated rather than
-concealed:
+`bsv.cx` implements this extension, including *Discovery documents* above: the trial is
+advertised in its `/.well-known/x402` catalogue and as a `howToPay` step, and a
+cross-resource credential use returns a scoping hint that points at the grant path for the
+attempted resource. One deviation is known and stated rather than concealed:
 
 - **The advertisement reflects the global pool only.** A caller that has already spent
   its own allowance still sees `free-trial` in the challenge, follows `grantUrl`, and
