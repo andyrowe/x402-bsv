@@ -80,7 +80,7 @@ On successful settlement the server MUST return the credential and the remaining
 {
   "success": true,
   "transaction": "25007ef0c1a9…",
-  "network": "bip122:000000000019d6689c085ae165831e93",
+  "network": "bsv:mainnet",
   "extra": {
     "prepaid-calls": {
       "credential": "4f0c9d…",

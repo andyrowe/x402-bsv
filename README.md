@@ -53,12 +53,13 @@ implementation source is maintained separately; this repository is the **specifi
 
 ## Status of the surrounding work
 
-- **Network identifiers:** the reference service currently emits
-  `bip122:000000000019d6689c085ae165831e93`, which cannot distinguish BSV from BTC and is
-  considered a mistake. It moves to `bsv:mainnet` once
-  [ChainAgnostic/namespaces#190](https://github.com/ChainAgnostic/namespaces/pull/190)
-  registers the `bsv:` namespace. x402 and CAIP-2 should stay in lockstep on those exact
-  strings.
+- **Network identifiers:** the `bsv:` CAIP-2 namespace is registered
+  ([ChainAgnostic/namespaces#190](https://github.com/ChainAgnostic/namespaces/pull/190),
+  merged 2026-08-18) with references `bsv:mainnet`, `bsv:testnet`, `bsv:ttn`, `bsv:tstn`.
+  The reference service emits `bsv:mainnet` / `bsv:testnet`. The old
+  `bip122:<genesis-hash>` form is deprecated — BSV shares that genesis hash with BTC and
+  BCH, so it cannot distinguish the chain — though liberal readers MAY still accept it.
+  x402 and CAIP-2 stay in lockstep on these exact strings.
 
 ## Authorship and AI disclosure
 

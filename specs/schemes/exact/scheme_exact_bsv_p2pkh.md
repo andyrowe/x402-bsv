@@ -53,26 +53,22 @@ The resource server MAY act as its own facilitator; the reference implementation
 
 | Network | Identifier |
 | ------- | ---------- |
-| BSV mainnet | `bip122:000000000019d6689c085ae165831e93` |
-| BSV testnet | `bip122:000000000933ea01ad0ee984209779ba` |
+| BSV mainnet | `bsv:mainnet` |
+| BSV testnet | `bsv:testnet` |
 
-CAIP-2 identifies a Bitcoin-family chain by the first 32 hex characters of its genesis
-block hash. **BSV shares its genesis block with BTC and BCH, so these identifiers do not
-uniquely identify the chain.** A chain split is invisible to them.
+The `bsv:` CAIP-2 namespace is registered
+([ChainAgnostic/namespaces#190](https://github.com/ChainAgnostic/namespaces/pull/190),
+merged 2026-08-18), naming the network directly rather than by genesis-block hash. This
+matters because the older `bip122:<genesis-hash>` bitcoin-family form is **not** unique:
+**BSV shares its genesis block with BTC and BCH, so a `bip122` reference cannot identify
+the chain** and a chain split is invisible to it.
 
-Implementations MUST therefore also set `asset` and `extra.chain` (below). **Clients MUST
-refuse to spend when `network` resolves to the Bitcoin family and the offer does not also
-identify the chain**, rather than guessing: paying the correct amount on the wrong chain
-is an unrecoverable total loss.
-
-> **PENDING ALIGNMENT.** #2890 uses `bsv:mainnet` / `bsv:testnet` and rejects `bip122`
-> outright — "BSV shares its genesis block with BTC, so `bip122` references are ambiguous
-> across the BTC/BCH/BSV split and are not used here" — with the namespace being registered
-> at [ChainAgnostic/namespaces#190](https://github.com/ChainAgnostic/namespaces/pull/190).
-> **That reasoning is correct and this document defers to it.** The table above records
-> what the reference implementation emits *today*; it will move to `bsv:mainnet` once the
-> namespace registration lands, rather than chase a moving target. Until then
-> `extra.chain: "bsv"` carries the disambiguation.
+Implementations MUST emit the `bsv:` identifier and SHOULD also set `asset` and
+`extra.chain` (below) as belt-and-suspenders. **Clients MUST refuse to spend when
+`network` resolves to an ambiguous bitcoin-family `bip122` reference and the offer does
+not also identify the chain**, rather than guessing: paying the correct amount on the
+wrong chain is an unrecoverable total loss. Readers MAY accept a legacy `bip122:` value
+for backward compatibility, but MUST NOT emit one.
 
 ### The `asset` field
 
@@ -89,7 +85,7 @@ settled by precedent rather than open for review.
 ```json
 {
   "scheme": "exact",
-  "network": "bip122:000000000019d6689c085ae165831e93",
+  "network": "bsv:mainnet",
   "amount": "10",
   "asset": "BSV",
   "payTo": "1Dy8XGHcuyjsfSs2QpyEiP1w4cVNQaXHYn",
@@ -153,7 +149,7 @@ adding a base64-encoded `PAYMENT-SIGNATURE` header:
   "resource": { "url": "https://bsv.cx/pay/hello" },
   "accepted": {
     "scheme": "exact",
-    "network": "bip122:000000000019d6689c085ae165831e93",
+    "network": "bsv:mainnet",
     "amount": "10",
     "asset": "BSV",
     "payTo": "1Dy8XGHcuyjsfSs2QpyEiP1w4cVNQaXHYn",
@@ -256,7 +252,7 @@ broadcast them, before the resource is served.
 {
   "success": true,
   "transaction": "8beeaead43c578de5b22c0bd30ac6342ecd1855d7ad31dfa223482e920d12bbc",
-  "network": "bip122:000000000019d6689c085ae165831e93",
+  "network": "bsv:mainnet",
   "extensions": { "status": "mempool" }
 }
 ```

@@ -15,10 +15,11 @@
 > on-chain against the challenge (§9.1), that one gives on-chain payee unlinkability.
 > A stronger third-party-verifiable *receipt* — binding invoice→address→transaction
 > without trusting the origin — is out of scope for the base scheme here; an origin MAY
-> provide one as an optional extension (§9.1). **Pending alignment:** network identifiers move to `bsv:mainnet` /
-> `bsv:testnet` per #2890 once
+> provide one as an optional extension (§9.1). **Network identifiers:** aligned to
+> `bsv:mainnet` / `bsv:testnet` per #2890, now that
 > [ChainAgnostic/namespaces#190](https://github.com/ChainAgnostic/namespaces/pull/190)
-> lands; `bip122` cannot distinguish BSV from BTC and should not have been used.
+> merged (2026-08-18); the old `bip122` form cannot distinguish BSV from BTC and MUST NOT
+> be emitted.
 
 Andy Rowe (CONTACT-EMAIL-TO-BE-SUPPLIED)
 
@@ -39,10 +40,9 @@ Andy Rowe (CONTACT-EMAIL-TO-BE-SUPPLIED)
 
   4. THE DRAFT BANNER. Delete the "Draft — not yet submitted" line and this checklist.
 
-  5. NETWORK IDENTIFIERS. Still `bip122:` pending ChainAgnostic/namespaces#190 (OPEN,
-     untouched since 2026-07-16). The document already states this as pending, so it does
-     NOT block submission — but re-check whether #190 landed first, and if it did, do the
-     `bsv:mainnet` swap before opening the PR rather than filing a knowingly stale spec.
+  5. NETWORK IDENTIFIERS. Done — ChainAgnostic/namespaces#190 MERGED 2026-08-18, and this
+     document now emits `bsv:mainnet` / `bsv:testnet`. The reference implementation was
+     swapped the same day. No stale-spec risk remains here.
 
   6. TIMING. BRC-121 ("Simple 402 Payments") is Deggen's and already merged; §2 of this
      document positions against it, and Andy commented on his x402#2890 on 2026-07-23.
@@ -165,18 +165,17 @@ a different scheme, rather than attempting to interpret it.
 ### 5.2 Network identifier
 
 ```
-network = "bip122:000000000019d6689c085ae165831e93"    (mainnet)
-network = "bip122:000000000933ea01ad0ee984209779ba"    (testnet)
+network = "bsv:mainnet"    (mainnet)
+network = "bsv:testnet"    (testnet)
 ```
 
-CAIP-2 identifies a Bitcoin-family chain by the first 32 hex characters of its genesis
-block hash. **BSV shares its genesis block with BTC and BCH, so this identifier does not
-distinguish the chain.** A fork is invisible to it.
-
-**These values are what the reference implementation emits today and are PENDING CHANGE.**
-#2890 uses `bsv:mainnet` / `bsv:testnet` and declines `bip122` for exactly this ambiguity;
-that is the better answer and this document will adopt it once the namespace registration
-lands. Until then `extra.chain` carries the disambiguation.
+These are the registered CAIP-2 `bsv:` namespace references
+([ChainAgnostic/namespaces#190](https://github.com/ChainAgnostic/namespaces/pull/190),
+merged 2026-08-18), which name the network directly. The older `bip122:<genesis-hash>`
+bitcoin-family form does **not** distinguish the chain — **BSV shares its genesis block
+with BTC and BCH**, so a fork is invisible to it — and MUST NOT be emitted. #2890 reached
+the same conclusion; this document matches it. Readers MAY still accept a legacy `bip122:`
+value for backward compatibility.
 
 Origins MUST therefore also set `asset` to `"BSV"` and `extra.chain` to `"bsv"`, and
 payers that care which chain they are spending on MUST read those fields rather than
@@ -197,7 +196,7 @@ following shape:
 ```jsonc
 {
   "scheme": "exact",
-  "network": "bip122:000000000019d6689c085ae165831e93",
+  "network": "bsv:mainnet",
   "amount": "10",              // satoshis, decimal string (x402-F requires a string)
   "asset": "BSV",
   "payTo": "1Dy8XGHcuyjsfSs2QpyEiP1w4cVNQaXHYn",
@@ -327,7 +326,7 @@ On success the origin MUST respond with the resource, status `200`, and:
 PAYMENT-RESPONSE: base64({
   "success": true,
   "transaction": "<txid>",
-  "network": "bip122:…"
+  "network": "bsv:mainnet"
   // "extra" below is the OPTIONAL `prepaid-calls` extension (see note), not this
   // scheme's own wire format. An origin conforming to this scheme alone emits no
   // "extra" object at all.
