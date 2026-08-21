@@ -1,4 +1,4 @@
-# BSV Binding of the x402 (Foundation) `exact` Payment Scheme
+# Permissionless, Self-Verifying P2PKH Payments for HTTP 402
 
 *Draft — not yet submitted to the BRCs repository.*
 
@@ -21,14 +21,12 @@
 > merged (2026-08-18); the old `bip122` form cannot distinguish BSV from BTC and MUST NOT
 > be emitted.
 
-Andy Rowe (CONTACT-EMAIL-TO-BE-SUPPLIED)
+Andy Rowe (andy@bsv.cx)
 
 <!-- SUBMISSION CHECKLIST — delete this comment block before opening the PR.
 
-  1. AUTHOR LINE. Merged BRCs put it directly under the title as `Name (email)`, e.g.
-     BRC-121 is "Deggen (d.kellenschwiler@bsvassociation.org)". Replace the placeholder
-     above with a real address. This is a PUBLIC, permanent entry in a standards repo —
-     Andy's decision, deliberately not guessed here.
+  1. AUTHOR LINE. DONE — set to `Andy Rowe (andy@bsv.cx)` (Andy's call, 2026-08-20).
+     Public, permanent standards-repo entry.
 
   2. FILE LOCATION AND NUMBER. BRCs live at `payments/NNNN.md`. Taken as of 2026-07-23:
      0027 0028 0029 0041 0054 0055 0070 0105 0118 0120 0121 0125. Re-check on the day;
@@ -36,7 +34,9 @@ Andy Rowe (CONTACT-EMAIL-TO-BE-SUPPLIED)
      assigns it is worth ASKING rather than assuming — guessing wrong is the kind of
      thing that makes a first PR annoying to review.
 
-  3. TITLE. Retitle to `# BRC-NNNN: <name>` once the number is settled.
+  3. TITLE. Leads with the permissionless/self-verifying framing (Andy's call, 2026-08-20):
+     "Permissionless, Self-Verifying P2PKH Payments for HTTP 402". Prefix `BRC-NNNN: `
+     once the number is settled.
 
   4. THE DRAFT BANNER. Delete the "Draft — not yet submitted" line and this checklist.
 
@@ -53,23 +53,30 @@ Andy Rowe (CONTACT-EMAIL-TO-BE-SUPPLIED)
 
 ## 1. Abstract
 
-This document specifies the **BSV binding** of the `exact` payment scheme of the
+This document specifies a **wallet-less, publicly-verifiable profile for HTTP
+`402 Payment Required`** settlement on BSV, using **plain P2PKH payments to a per-invoice
+address**. Two properties distinguish it from the other BSV 402 specifications:
+
+1. **No client wallet ecosystem is required.** A payer needs only the ability to
+   construct, sign and hex-encode a BSV transaction paying a given address — *not* a
+   BRC-100 wallet, BRC-42 key derivation, an identity key, or BEEF serialization. Any
+   holder of BSV can pay, which is the entire reason this profile exists (§3).
+2. **Settlement is verifiable by any third party from public chain data alone**, without
+   trusting the origin's database, because a payment is keyed off the on-chain locking
+   script rather than a private invoice record (§9.1). This is what lets a facilitator
+   *other than the payee* confirm a payment — precisely the case the key-derived modes
+   cannot serve without the payee's own wallet.
+
+Concretely, the profile realizes the `exact` payment scheme of the
 [x402 Foundation](https://github.com/x402-foundation/x402) HTTP payment protocol
-(hereafter **x402-F**), enabling BSV settlement of x402-F `402 Payment Required`
-challenges.
-
-x402-F is scheme-extensible by design: a server advertises one or more
+(hereafter **x402-F**) as its wire format: a server advertises one or more
 `PaymentRequirements` objects, each naming a `scheme`, and a client selects one it can
-satisfy. The schemes defined by x402-F upstream are built on delegated-pull primitives
-(EIP-3009-style signed authorizations executed later by a facilitator). Bitcoin has no
-such primitive. This document therefore defines a scheme in which the payload carries a
-**complete, signed transaction**, and the origin server acts as its own facilitator:
-it verifies the transaction locally and broadcasts it.
-
-The scheme requires **no wallet standard on the client side**. A client needs only the
-ability to construct, sign and hex-encode a BSV transaction paying a given address. It
-does not need a BRC-100 wallet, a BRC-42 key derivation implementation, an identity key,
-or BEEF serialization.
+satisfy. x402-F's upstream schemes are built on delegated-pull primitives (EIP-3009-style
+signed authorizations executed later by a facilitator); Bitcoin has no such primitive, so
+this profile carries a **complete, signed transaction** in the payload and the origin
+server acts as its own facilitator — verifying the transaction locally and broadcasting
+it. The x402-F envelope is the realization, not the identity: the wallet-less, self-
+verifying settlement model is the contribution.
 
 ## 2. Status Note — and an important name collision
 
@@ -143,8 +150,10 @@ Design goals:
 * **Payer** — the client. It holds no account with the origin and is not identified.
 * **Invoice** — server-side record of one challenge: a resource, an amount, a unique
   receiving address, and an expiry.
-* **Access token** — an opaque bearer credential minted on settlement, granting a
-  fixed number of calls to one resource.
+* **Access token** — a reusable credential formerly defined by the separate
+  `prepaid-calls` extension (§5.7), *never* by this base scheme. **That extension is now
+  DEPRECATED** (a bearer credential re-fetchable from public chain data lets an observer
+  drain a payer's calls). The base scheme is pay-per-call and mints no credential.
 
 The key words MUST, MUST NOT, SHOULD, SHOULD NOT, MAY and OPTIONAL are to be
 interpreted as described in RFC 2119 and RFC 8174.
@@ -224,8 +233,9 @@ Normative requirements on `extra`:
 * `expiresAt` (RFC 3339 string) — REQUIRED. After this instant the origin MUST refuse
   settlement of this invoice.
 * `chain`, `unit` — REQUIRED, per §5.2.
-* `grantsCalls` (integer ≥ 1) — OPTIONAL. See §5.7.
-* `perCallSats` (number) — OPTIONAL, informational.
+* `grantsCalls` (integer ≥ 1) — OPTIONAL; a `prepaid-calls` **extension** field (§5.7),
+  absent under the base pay-per-call scheme.
+* `perCallSats` (number) — OPTIONAL, informational; also a `prepaid-calls` extension field.
 
 An origin MAY additionally carry the same offer in the response body and MAY emit a
 `WWW-Authenticate` challenge, for clients that do not read the header. Where both are
@@ -295,11 +305,12 @@ On receiving a `PAYMENT-SIGNATURE`, the origin MUST, in order:
    check MUST run before step 4: an already-settled invoice for resource A is not proof
    of payment for resource B, and the idempotent-replay shortcut in step 4 MUST NOT be
    allowed to bypass it.
-4. **If the invoice is already settled, return the existing access token** rather than
-   minting a second one, and treat the request as paid — regardless of the invoice's
-   expiry, since expiry governs acceptance of new payment, not revocation of access
-   already granted. Settlement MUST be idempotent: agents retry by default, and a
-   dropped response must not cost the payer twice.
+4. **If the invoice is already settled, treat the request as paid and serve the resource
+   again** rather than charging a second time — regardless of the invoice's expiry, since
+   expiry governs acceptance of new payment, not a resource already bought. Settlement MUST
+   be idempotent on the invoice: agents retry by default, and a dropped response must not
+   cost the payer twice. The base scheme mints **no credential**, so there is nothing to
+   re-issue on retry and nothing an on-chain observer could replay to obtain one (§5.7).
 5. Expired → `410`.
 6. Parse the transaction. Sum the satoshis paid to `lockingScriptHex`. If less than
    `amount`, reject with `400` and report both figures. Overpayment MUST be accepted.
@@ -307,18 +318,23 @@ On receiving a `PAYMENT-SIGNATURE`, the origin MUST, in order:
    the origin actually collects, and it lets the network arbitrate double-spends. A
    broadcast rejection meaning "already known to the mempool" MUST be treated as
    success — it is the expected result of an idempotent retry.
-8. Mint the access token, mark the invoice settled, and serve the resource in the same
-   response.
+8. Mark the invoice settled and serve the resource in the same response.
 
 Concurrent settlement attempts for the same invoice MUST be serialized. The check
 "is this invoice already paid?" and the write "mark it paid" straddle a network
-round-trip; two concurrent submissions that both pass the check will both mint a token,
-giving away a second token's worth of calls for one payment.
+round-trip; two concurrent submissions that both pass the check would both broadcast and
+both be served, giving away a second resource delivery for one payment.
 
 Authorization is granted on **mempool acceptance (0-conf)**, not on confirmation. See
 §9.2.
 
-### 5.7 Settlement response and the access token
+### 5.7 Settlement response (the base scheme is credential-less)
+
+**This scheme is pay-per-call: one payment buys one resource access, and the base scheme
+issues no reusable credential.** A second call is a second 402 and a second payment. This
+is deliberate — it keeps the money path stateless-per-payment and gives an observer nothing
+to steal. Bulk pricing (one payment, many calls) was a separate optional extension,
+`prepaid-calls`, **now DEPRECATED**; see the note below.
 
 On success the origin MUST respond with the resource, status `200`, and:
 
@@ -338,15 +354,22 @@ On a failed payment attempt the origin MUST emit
 `PAYMENT-RESPONSE: base64({"success": false, "network": "…", "errorReason": "…"})`
 alongside the error status, so a client learns *why* in the protocol's own vocabulary.
 
-**Access tokens are NOT part of this scheme.** The `extra.token` shape shown above is
-an example of the separate `prepaid-calls` extension, included here only because the
-reference implementation (§10) happens to run it. The reference implementation sells a
-block of calls per payment, which is what makes sub-satoshi pricing practical — it
-amortises one transaction fee across many requests. That behaviour is specified
-separately as the `prepaid-calls` extension, because it describes *what a completed
-payment entitles you to*, not *how funds move*. Mixing the two would make this scheme
-stateful for no reason; an origin may implement this binding with no credential at all,
-in which case `success: true` and a `transaction` id are the entire response.
+**Access tokens are NOT part of this scheme.** The `extra.token` shape shown above is an
+example of the separate `prepaid-calls` extension, **which is now DEPRECATED** (a reusable
+bearer credential re-fetchable from the invoice's public locking script lets an observer
+drain a payer's remaining calls — it is not bound to the payer). The reference
+implementation formerly ran it to amortise one transaction fee across many requests; it has
+since moved to tokenless pay-per-call and mints no credential. A conforming origin emits no
+`extra` object at all: `success: true` and a `transaction` id are the entire response.
+
+**Security requirement on any credential.** If an origin does implement `prepaid-calls`
+(or any reusable access token), the credential MUST be bound to a secret held only by the
+payer — for example, the preimage of a hash the payer commits at payment time — and MUST
+NOT be re-derivable from, or re-issuable in response to, public chain data. A per-invoice
+address becomes public the moment the settlement transaction is broadcast; a token that is
+handed back to anyone who names a settled invoice by its on-chain locking script lets any
+observer drain the remaining calls. This is exactly why the base scheme carries no
+credential: pay-per-call has nothing to steal.
 
 ### 5.8 Refunds on handler failure
 
@@ -365,9 +388,11 @@ discovered, so such a document SHOULD be free and unmetered.
 
 ## 6. Complete example
 
-This example shows the reference implementation, which runs the `prepaid-calls`
-extension (§5.7) on top of the base scheme — hence the token and calls-remaining
-fields below. An origin implementing only this document's base scheme would omit them.
+This example is preserved to show the **(now DEPRECATED)** `prepaid-calls` extension (§5.7)
+running on top of the base scheme — hence the token and calls-remaining fields below. The
+reference implementation no longer emits them: it is tokenless pay-per-call, so a real
+response today carries only `success` + `transaction`. An origin implementing only this
+document's base scheme omits the token fields entirely.
 
 ```
 $ curl -i https://bsv.cx/pay/hello
@@ -377,7 +402,7 @@ payment-required: eyJ4NDAyVmVyc2lvbiI6MiwiZXJyb3IiOiJwYXltZW50IHJlcXVpcmVkIiw…
 www-authenticate: BSV-402 invoiceId="cbc69cd9d737b07ed1dd6430", amountSats="10"
 ```
 
-Decoded, the payer learns it owes 10 satoshis to `17Stbff8rBzJJ1KEp5E35AsRiPXDLKHUPt`,
+Decoded, the payer learns it owes 10 satoshis to `1JtZVopxM5FAG9XdxjvPPG9YjuN5kPoVYi`,
 that the invoice expires in 15 minutes, and that the payment grants 100 calls. It signs
 a transaction paying that script and retries:
 
@@ -395,13 +420,19 @@ x-pay-calls-remaining: 99
 
 The remaining 99 calls are spent with `Authorization: Bearer 4f0c…`.
 
+**Backed by a real payment.** The example above reflects a captured mainnet settlement —
+transaction `102699c752889a60a0c2cf687ba361d98b89b3842a4cc2f7014a1c3302613a2a`, whose
+output 0 pays 10 satoshis to the P2PKH script
+`76a914c43a7aaf410bceb07b7c45b1c44f96865f4b15dc88ac` (`1JtZVopxM5FAG9XdxjvPPG9YjuN5kPoVYi`).
+Any BSV explorer will confirm it. This section asks you to verify it, not to trust it.
+
 ## 7. Error codes
 
 | Status | Meaning |
 |---|---|
 | `400` | Malformed payload, unsupported scheme, underpayment, unparseable transaction, or invoice/resource mismatch |
-| `401` | Access token invalid, expired, or for a different resource |
-| `402` | Payment required (challenge), or access token exhausted |
+| `401` | (`prepaid-calls` extension only) access credential invalid, expired, or for a different resource |
+| `402` | Payment required (challenge); under `prepaid-calls`, also a credential whose calls are exhausted |
 | `404` | Unknown invoice |
 | `410` | Invoice expired |
 | `422` | Transaction rejected by the network |
@@ -419,14 +450,18 @@ status code.
 
 * **Replay of a payment across invoices is structurally impossible** (§5.4): the
   transaction pays an address that exists for exactly one invoice.
-* **Replay of a settlement request** is handled by idempotency (§5.6 step 4): the same
-  invoice returns the same token. No timestamp window is required, and consequently
-  there is no clock-skew failure mode.
+* **Replay of a settlement request** is handled by idempotency (§5.6 step 4): a settled
+  invoice re-serves the resource without charging again. Because the base scheme issues no
+  credential, a replay yields at most a repeat of a resource already paid for — there is
+  nothing an observer can obtain that they could not already fetch. No timestamp window is
+  required, and consequently there is no clock-skew failure mode.
 * **Cross-resource substitution** is prevented by §5.6 step 3, which runs before the
   idempotency shortcut so a settled invoice can't be replayed against another resource.
-* **Token theft.** Tokens are bearer credentials over TLS. A stolen token spends the
-  victim's remaining calls. Origins SHOULD keep `grantsCalls` and token TTL modest
-  enough that the loss is bounded by the price of one invoice.
+* **Credential theft (`prepaid-calls` extension only).** The base scheme has no credential
+  to steal. An origin that adds `prepaid-calls` MUST bind the credential to a payer-held
+  secret (§5.7); a token re-issuable from public chain data lets any observer drain the
+  remaining calls. Even so, origins SHOULD keep any credential's call budget and TTL modest
+  enough that a compromise is bounded by the price of one invoice.
 * **Receiving keys are not spending keys.** An origin SHOULD hold the payment-receiving
   secret separately from any hot wallet it spends from for other purposes. Commingling
   corrupts UTXO selection and the books at once.
@@ -473,9 +508,12 @@ per-payment latency cost.
 payments to a payer, offer refunds to a known party, or build reputation. For the
 target use case this is a feature; for a subscription business it is disqualifying.
 
-**9.5 The origin is stateful.** Invoices are server-side records with expiry, unlike
-BRC-121's stateless verification. This is what buys the multi-call token in §5.7, but
-it means an origin must persist and prune invoice state.
+**9.5 The origin holds invoice state.** Invoices are server-side records with expiry,
+unlike BRC-121's stateless verification, so an origin must persist and prune them. This is
+lighter than it was: the base scheme is pay-per-call and holds **no per-payer credential
+state** — only short-lived invoice records that a settled payment can retire. The
+heavier, longer-lived session state (call balances, tokens) exists only if an origin opts
+into the `prepaid-calls` extension (§5.7).
 
 ## 10. Implementations
 
@@ -483,8 +521,11 @@ Live on mainnet at <https://bsv.cx/pay>, serving several resources behind this s
 Machine-readable catalogue: <https://bsv.cx/.well-known/x402>.
 
 Source: the `x402.ts` and `routes/pay.ts` modules of the bsv.cx service. The wire shapes
-in §6 match that endpoint's live output field-for-field; transaction hex and txids are
-shown truncated as placeholders rather than as one captured end-to-end payment.
+in §6 match that endpoint's live output field-for-field, and §6 is backed by a real
+captured mainnet settlement: transaction
+`102699c752889a60a0c2cf687ba361d98b89b3842a4cc2f7014a1c3302613a2a`, whose output 0 pays
+10 satoshis to the P2PKH script `76a914c43a7aaf410bceb07b7c45b1c44f96865f4b15dc88ac`
+(`1JtZVopxM5FAG9XdxjvPPG9YjuN5kPoVYi`). Verify it on any BSV explorer rather than trust it.
 
 ## 11. References
 

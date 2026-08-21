@@ -33,7 +33,7 @@ BRC-DRAFT-402-EXACT-BSV.md              the BRC draft (destined for the BSV BRCs
 specs/schemes/exact/
   scheme_exact_bsv_p2pkh.md             the x402 scheme document (upstream layout)
 specs/extensions/
-  prepaid_calls.md                      prepaid-balance extension
+  prepaid_calls.md                      prepaid-balance extension (DEPRECATED — see the file)
 ```
 
 Both spec documents are **drafts, not yet submitted** to their respective upstream repos.
@@ -73,8 +73,10 @@ The risk that norm exists to catch — plausible-looking text that was never che
 against anything real — is answered here by construction rather than by assurance:
 
 - The reference implementation is **live on mainnet**; the `curl` commands above hit it.
-- The examples are **one captured real payment**, not illustrations. The transaction hex
-  in the spec decodes to the stated txid, which pays the stated locking script on-chain.
+- The worked example is backed by **one captured real mainnet payment**, not an
+  illustration: transaction `102699c752889a60a0c2cf687ba361d98b89b3842a4cc2f7014a1c3302613a2a`,
+  whose output pays the stated P2PKH locking script 10 satoshis on-chain. Look it up on any
+  explorer — don't take our word for it.
 - Anything this specification claims about the implementation's behaviour can be checked
   against the implementation, and anything it claims about the chain can be checked
   against the chain.

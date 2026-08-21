@@ -1,5 +1,33 @@
 # Extension: `prepaid-calls`
 
+> ## ⚠️ DEPRECATED
+>
+> **This extension is deprecated and SHOULD NOT be implemented.** It is retained here for
+> historical reference and to explain why.
+>
+> The extension issues a **reusable bearer credential** (an "access token") that a client
+> presents on later requests instead of paying again. As its own [Security
+> considerations](#security-considerations) already state, *anyone holding the credential
+> can spend the remaining balance* — and on the `exact` BSV scheme that weakness is worse
+> than "keep it over TLS" admits: a settled invoice's credential is **re-fetchable from
+> public chain data** (the invoice's locking script becomes public the moment the
+> settlement transaction is broadcast), so any observer can drain a payer's remaining
+> calls. The credential is not bound to the payer.
+>
+> The replacement is the base scheme's **tokenless, pay-per-call** model: one payment buys
+> one call, no reusable credential is minted, and the receipt is the settlement txid. There
+> is nothing to steal, and every call is independently settle-able (which also lets an
+> origin produce the resource *before* broadcasting, so a failed request is never charged).
+> This costs the amortisation `prepaid-calls` was created to provide; on the `exact` scheme
+> the answer is to price the single call at the whole per-call price and, where a request's
+> cost is known up front (e.g. batched work), size that one invoice accordingly — rather
+> than hand out a standing balance a third party can spend.
+>
+> An origin that still needs one payment to cover many requests SHOULD instead bind a
+> credential to a **payer-held secret** (a `recoveryNonce` whose `sha256` is sent with the
+> initial payment, required to re-present the credential) — but that is a future extension,
+> not this one. See BRC-DRAFT-402-EXACT-BSV §5.7.
+
 ## Summary
 
 The `prepaid-calls` extension lets **one payment buy N requests**. The server advertises
@@ -171,7 +199,8 @@ The server MUST decrement the balance and MUST return the new balance in
 
 ## Implementations
 
-Live on BSV mainnet at <https://bsv.cx/pay>, where every priced resource advertises
-`grantsCalls` and issues credentials on settlement. A reference client that caches and
-reuses the credential — including the discard-and-retry behaviour above — accompanies
-the BSV P2PKH addressing-mode proposal.
+**None (deprecated).** The reference origin <https://bsv.cx/pay> formerly advertised
+`grantsCalls` and issued credentials on settlement, but has moved to the tokenless
+pay-per-call model described in the deprecation notice above: it mints no credential and
+returns the settlement txid as the receipt. This document is retained only to record the
+extension and why it was withdrawn.
