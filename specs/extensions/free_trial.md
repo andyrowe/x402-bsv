@@ -1,5 +1,23 @@
 # Extension: `free-trial`
 
+> ## ⚠️ DEPRECATED
+>
+> **This extension is deprecated and is no longer implemented by the reference origin.**
+> It is retained for historical reference.
+>
+> As specified, the trial hands back a `prepaid-calls` credential (see `credentialHeader` /
+> `callsRemaining` below), so it inherits that extension's deprecation: the credential is a
+> reusable bearer token, and on the `exact` BSV scheme it is re-fetchable from public chain
+> data. Beyond that, a no-payment allowance on a scheme whose paid resources anchor on-chain
+> is an unbounded-cost giveaway to any client that can rotate identity (the only real bound
+> is a global cap that simply limits how much of the origin's own funds strangers can burn).
+>
+> The reference origin removed the trial entirely: every call pays, and free evaluation is
+> served instead by the resources that cost the origin nothing — proof **verification** and
+> zero-cost demo endpoints — rather than by free calls on the metered, on-chain-anchoring
+> paths. An origin that still wants a trial should treat "free evaluation" as a property of
+> *which resources are free*, not as a no-payment credential on the paid ones.
+
 ## Summary
 
 The `free-trial` extension lets a server offer a bounded number of requests **at no

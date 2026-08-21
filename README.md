@@ -34,6 +34,7 @@ specs/schemes/exact/
   scheme_exact_bsv_p2pkh.md             the x402 scheme document (upstream layout)
 specs/extensions/
   prepaid_calls.md                      prepaid-balance extension (DEPRECATED — see the file)
+  free_trial.md                         no-payment trial extension (DEPRECATED — see the file)
 ```
 
 Both spec documents are **drafts, not yet submitted** to their respective upstream repos.

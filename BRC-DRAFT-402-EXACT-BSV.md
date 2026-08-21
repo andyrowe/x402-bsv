@@ -216,7 +216,6 @@ following shape:
     "invoiceId": "6f036062ef5f91f526faf7da",
     "lockingScriptHex": "76a9148e3f1506db9e226b5850554953829d536299312588ac",
     "expiresAt": "2026-07-23T18:18:18.456Z",
-    "grantsCalls": 100,
     "perCallSats": 0.1,
     "payloadFormat": { "rawtx": "…", "note": "…" }
   }
@@ -233,9 +232,11 @@ Normative requirements on `extra`:
 * `expiresAt` (RFC 3339 string) — REQUIRED. After this instant the origin MUST refuse
   settlement of this invoice.
 * `chain`, `unit` — REQUIRED, per §5.2.
-* `grantsCalls` (integer ≥ 1) — OPTIONAL; a `prepaid-calls` **extension** field (§5.7),
-  absent under the base pay-per-call scheme.
-* `perCallSats` (number) — OPTIONAL, informational; also a `prepaid-calls` extension field.
+* `perCallSats` (number) — OPTIONAL, informational: the price of the one call this invoice
+  buys. Under this pay-per-call scheme it equals `amount`; it is emitted so a reader need
+  not divide.
+* `grantsCalls` (integer ≥ 1) — a field of the now-**DEPRECATED** `prepaid-calls` extension
+  (§5.7); the base scheme does not emit it, and the reference origin no longer does.
 
 An origin MAY additionally carry the same offer in the response body and MAY emit a
 `WWW-Authenticate` challenge, for clients that do not read the header. Where both are
@@ -388,11 +389,8 @@ discovered, so such a document SHOULD be free and unmetered.
 
 ## 6. Complete example
 
-This example is preserved to show the **(now DEPRECATED)** `prepaid-calls` extension (§5.7)
-running on top of the base scheme — hence the token and calls-remaining fields below. The
-reference implementation no longer emits them: it is tokenless pay-per-call, so a real
-response today carries only `success` + `transaction`. An origin implementing only this
-document's base scheme omits the token fields entirely.
+A complete, tokenless round trip against the reference origin: one payment buys one call,
+and the response carries the settlement txid as the receipt — no credential is minted.
 
 ```
 $ curl -i https://bsv.cx/pay/hello
@@ -402,9 +400,9 @@ payment-required: eyJ4NDAyVmVyc2lvbiI6MiwiZXJyb3IiOiJwYXltZW50IHJlcXVpcmVkIiw…
 www-authenticate: BSV-402 invoiceId="cbc69cd9d737b07ed1dd6430", amountSats="10"
 ```
 
-Decoded, the payer learns it owes 10 satoshis to `1JtZVopxM5FAG9XdxjvPPG9YjuN5kPoVYi`,
-that the invoice expires in 15 minutes, and that the payment grants 100 calls. It signs
-a transaction paying that script and retries:
+Decoded, the payer learns it owes 10 satoshis to `1JtZVopxM5FAG9XdxjvPPG9YjuN5kPoVYi` and
+that the invoice expires in 15 minutes. It signs a transaction paying that script and
+retries with the payment attached:
 
 ```
 $ curl -i https://bsv.cx/pay/hello \
@@ -412,13 +410,18 @@ $ curl -i https://bsv.cx/pay/hello \
 
 HTTP/2 200
 payment-response: eyJzdWNjZXNzIjp0cnVlLCJ0cmFuc2FjdGlvbiI6…
-x-pay-token: 4f0c…
-x-pay-calls-remaining: 99
+x-pay-txid: 8beeaead43c578de…
 
-{"resource":"hello","callsRemaining":99,"data":{"ok":true,…}}
+{"resource":"hello","txid":"8beeaead43c578de…","data":{"ok":true,…}}
 ```
 
-The remaining 99 calls are spent with `Authorization: Bearer 4f0c…`.
+The `PAYMENT-RESPONSE` header decodes to `{success, transaction, network, extensions:{status},
+extra:{txid}}`, and `transaction` is the payer's receipt. A second call is a new `402` and a
+new payment — there is no reusable credential.
+
+> The **(deprecated)** `prepaid-calls` extension (§5.7) additionally returned an
+> `x-pay-token` credential and an `x-pay-calls-remaining` balance so that one payment could
+> cover N calls; see its spec for why it was withdrawn.
 
 **Backed by a real payment.** The example above reflects a captured mainnet settlement —
 transaction `102699c752889a60a0c2cf687ba361d98b89b3842a4cc2f7014a1c3302613a2a`, whose

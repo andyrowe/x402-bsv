@@ -345,8 +345,9 @@ read as adding a second addressing mode, not as an alternative specification. Co
 - **Structure** — #2890's spec has no `assetTransferMethod` layer (unlike Cardano's three).
   If this mode is accepted, whether it becomes a section of that document, a sibling file,
   or an `assetTransferMethod` split is the maintainers' call and is not assumed here.
-- **`prepaid-calls`** — the multi-call credential is proposed separately as an extension
-  and is orthogonal to both addressing modes.
+- **`prepaid-calls`** — a multi-call credential was proposed separately as an extension,
+  now **DEPRECATED** (a reusable bearer credential re-fetchable from public chain data lets
+  an observer drain a payer's calls). This scheme is credential-less pay-per-call.
 
 ## Implementations
 
