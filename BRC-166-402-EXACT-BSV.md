@@ -1,6 +1,4 @@
-# Permissionless, Self-Verifying P2PKH Payments for HTTP 402
-
-*Draft — not yet submitted to the BRCs repository.*
+# BRC-166: Permissionless, Self-Verifying P2PKH Payments for HTTP 402
 
 > **Read alongside [x402-foundation/x402#2890](https://github.com/x402-foundation/x402/pull/2890)**
 > (@sirdeggen), which specifies the BRC-29/BRC-42 addressing mode for `exact` on BSV and
@@ -22,34 +20,6 @@
 > be emitted.
 
 Andy Rowe (andy@bsv.cx)
-
-<!-- SUBMISSION CHECKLIST — delete this comment block before opening the PR.
-
-  1. AUTHOR LINE. DONE — set to `Andy Rowe (andy@bsv.cx)` (Andy's call, 2026-08-20).
-     Public, permanent standards-repo entry.
-
-  2. FILE LOCATION AND NUMBER. BRCs live at `payments/NNNN.md`. Taken as of 2026-07-23:
-     0027 0028 0029 0041 0054 0055 0070 0105 0118 0120 0121 0125. Re-check on the day;
-     others may have merged. Whether a submitter picks the number or a maintainer
-     assigns it is worth ASKING rather than assuming — guessing wrong is the kind of
-     thing that makes a first PR annoying to review.
-
-  3. TITLE. Leads with the permissionless/self-verifying framing (Andy's call, 2026-08-20):
-     "Permissionless, Self-Verifying P2PKH Payments for HTTP 402". Prefix `BRC-NNNN: `
-     once the number is settled.
-
-  4. THE DRAFT BANNER. Delete the "Draft — not yet submitted" line and this checklist.
-
-  5. NETWORK IDENTIFIERS. Done — ChainAgnostic/namespaces#190 MERGED 2026-08-18, and this
-     document now emits `bsv:mainnet` / `bsv:testnet`. The reference implementation was
-     swapped the same day. No stale-spec risk remains here.
-
-  6. TIMING. BRC-121 ("Simple 402 Payments") is Deggen's and already merged; §2 of this
-     document positions against it, and Andy commented on his x402#2890 on 2026-07-23.
-     Letting his reply land first tells us whether he reads this mode as complementary
-     or competitive — which is worth knowing before submitting, not after.
--->
-
 
 ## 1. Abstract
 
@@ -171,6 +141,23 @@ An origin implementing this document MUST advertise exactly this string in the
 MUST reject a `PAYMENT-SIGNATURE` payload whose `accepted.scheme` is present and names
 a different scheme, rather than attempting to interpret it.
 
+**Disambiguating two `exact` addressing modes on BSV.** The sibling specification
+[x402#2890](https://github.com/x402-foundation/x402/pull/2890) also advertises
+`scheme: "exact"` on `bsv:mainnet`, for a BRC-29/BRC-42 *derived-address* payload carried as
+BEEF. `scheme` and `network` therefore do **not**, by themselves, tell a payer which payload
+to construct — a client that guessed would build the wrong transaction. This profile is
+identified by an explicit **payload-format discriminator** in `extra` (§5.3): an origin
+offering this plain-P2PKH mode MUST set `extra.payloadFormat.kind` to `"p2pkh-rawtx"` and
+MUST include `extra.lockingScriptHex`, and MUST NOT carry the BRC-29/BRC-42 derivation fields
+that #2890 defines (e.g. `derivationPrefix`, `derivationSuffix`, a `senderIdentityKey`). A
+payer MUST select this profile only when it recognises `extra.payloadFormat.kind` as
+`"p2pkh-rawtx"` — or, for an origin predating this field, only when `extra.lockingScriptHex`
+is present and no BRC-29 derivation fields are — and MUST otherwise decline the offer exactly
+as it would an unknown `scheme`, rather than guessing the payload shape. An origin MUST NOT
+describe both addressing modes in a single `PaymentRequirements` object; to offer both it
+MUST emit two entries in the `accepts` array, one per mode, each self-identified by its
+discriminator.
+
 ### 5.2 Network identifier
 
 ```
@@ -215,9 +202,10 @@ following shape:
     "unit": "satoshi",
     "invoiceId": "6f036062ef5f91f526faf7da",
     "lockingScriptHex": "76a9148e3f1506db9e226b5850554953829d536299312588ac",
-    "expiresAt": "2026-07-23T18:18:18.456Z",
-    "perCallSats": 0.1,
-    "payloadFormat": { "rawtx": "…", "note": "…" }
+    "expiresAt": "2026-08-21T12:00:00.000Z",
+    "perCallSats": 10,
+    "payloadFormat": { "kind": "p2pkh-rawtx", "rawtx": "…", "note": "…" },
+    "submitUrl": "https://bsv.cx/pay/6f036062ef5f91f526faf7da/submit"
   }
 }
 ```
@@ -229,12 +217,20 @@ Normative requirements on `extra`:
   will match. Publishing the script, not merely the address, lets a payer construct the
   output that will be recognised byte-for-byte and removes address-encoding as a
   failure mode.
+* `payloadFormat.kind` (string) — REQUIRED. MUST be `"p2pkh-rawtx"`. It identifies this
+  plain-P2PKH raw-transaction addressing mode and is the discriminator that distinguishes
+  this profile from the BRC-29/BRC-42 `exact` mode of #2890 (§5.1); a payer keys its choice
+  of payload off this field. `payloadFormat` MAY carry additional advisory keys (e.g. a
+  human-readable `note`), which a payer MUST ignore for mode selection.
 * `expiresAt` (RFC 3339 string) — REQUIRED. After this instant the origin MUST refuse
   settlement of this invoice.
 * `chain`, `unit` — REQUIRED, per §5.2.
 * `perCallSats` (number) — OPTIONAL, informational: the price of the one call this invoice
   buys. Under this pay-per-call scheme it equals `amount`; it is emitted so a reader need
   not divide.
+* `submitUrl` (string) — OPTIONAL. A URL to which a payer MAY POST the `PaymentPayload`
+  (§5.5) as an alternative to retrying the original request with the `PAYMENT-SIGNATURE`
+  header. Both settle the same invoice identically; a payer that ignores it loses nothing.
 * `grantsCalls` (integer ≥ 1) — a field of the now-**DEPRECATED** `prepaid-calls` extension
   (§5.7); the base scheme does not emit it, and the reference origin no longer does.
 
@@ -415,9 +411,9 @@ x-pay-txid: 8beeaead43c578de…
 {"resource":"hello","txid":"8beeaead43c578de…","data":{"ok":true,…}}
 ```
 
-The `PAYMENT-RESPONSE` header decodes to `{success, transaction, network, extensions:{status},
-extra:{txid}}`, and `transaction` is the payer's receipt. A second call is a new `402` and a
-new payment — there is no reusable credential.
+The `PAYMENT-RESPONSE` header decodes to `{success, transaction, network, extensions:{status}}`
+— no `extra` object, per §5.7 — and `transaction` is the payer's receipt. A second call is a new
+`402` and a new payment — there is no reusable credential.
 
 > The **(deprecated)** `prepaid-calls` extension (§5.7) additionally returned an
 > `x-pay-token` credential and an `x-pay-calls-remaining` balance so that one payment could
